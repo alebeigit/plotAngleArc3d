@@ -1,4 +1,4 @@
-function [hArc, hLabel, labelPos] = plotAngleArc3d(v1, v2, opts, lineOpts)
+function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpts)
 %PLOTANGLEARC3D  Draw the arc marking the angle between two vectors in 3D.
 %
 %   PLOTANGLEARC3D(V1, V2) draws, in the current axes, a circular arc of
@@ -25,35 +25,45 @@ function [hArc, hLabel, labelPos] = plotAngleArc3d(v1, v2, opts, lineOpts)
 %                       360 degrees. V1 and V2 are first projected onto
 %                       the plane perpendicular to Normal. Cannot be
 %                       combined with Reflex.                  []
-%     RightAngleMarker  Draw a square for 90-degree angles.    true
+%     RightAngleMarker  Draw a square of side Radius for 90-degree
+%                       angles.                                true
 %     NumPoints         Number of points along the arc.        101
 %
 %   Arrowhead
-%     Arrow             Draw an arrowhead at the V2 end.       false
+%     Arrow             Draw an arrowhead at the V2 end. It has the
+%                       arc's color and width but is always solid and
+%                       has no markers.                        false
 %     ArrowSize         Arrowhead side length, in data units.
 %                       [] scales it with Radius.              []
 %
 %   Label
 %     Label             Text placed next to the middle of the arc.  ""
 %     LabelOffset       Distance of the label from Origin, as a
-%                       multiple of the distance of the arc midpoint.
-%                                                              1.25
+%                       multiple of the distance of the arc midpoint
+%                       (of the outer corner, for the square).  1.25
 %     LabelProperties   Cell array of name-value pairs passed to TEXT,
 %                       e.g. {'Interpreter','latex','FontSize',14}. {}
 %
 %   Line appearance
 %     Any line property (Color, LineWidth, LineStyle, DisplayName, Tag,
-%     Parent, ...). Color defaults to black. Use Parent to draw into
-%     specific axes instead of the current ones.
+%     Parent, ...), except the data properties (XData, YData, ...).
+%     Color defaults to black. Use Parent to draw into specific axes
+%     instead of the current ones; it is required for UIAxes in apps,
+%     which GCA does not return.
 %
-%   [hArc, hLabel, labelPos] = PLOTANGLEARC3D(...) returns the line object
-%   (arc and arrowhead together), the text object (empty when there is no
-%   Label), and the 3x1 point where the label is placed. labelPos is
-%   returned even without a Label, to place your own annotation.
+%   [hArc, hLabel, labelPos, hArrow] = PLOTANGLEARC3D(...) returns the
+%   arc's line object, the text object (empty when there is no Label), the
+%   3x1 point where the label is placed, and the arrowhead's line object
+%   (empty when Arrow is false). labelPos is returned even without a
+%   Label, to place your own annotation.
 %
-%   The arc is drawn with LINE and TEXT, so it is added to the axes
-%   whatever the HOLD state and the view is left unchanged: on new axes,
-%   call view(3) to see it in 3D.
+%   Notes
+%   - The arc is drawn with LINE and TEXT, so it is added to the axes
+%     whatever the HOLD state and the view is left unchanged: on new
+%     axes, call view(3) to see it in 3D.
+%   - Radius and ArrowSize are in data units: the arc looks circular and
+%     the square square only with equal data aspect ratio (axis equal).
+%     Log-scale axes are not supported.
 %
 %   Example
 %     v1 = [1 0 0];
@@ -84,12 +94,14 @@ arguments
     opts.Label {mustBeText} = ""
     opts.LabelOffset (1,1) double {mustBePositive, mustBeFinite} = 1.25
     opts.LabelProperties cell = {}
-    lineOpts.?matlab.graphics.chart.primitive.Line
+    % The object is created with LINE, so accept exactly LINE's properties.
+    lineOpts.?matlab.graphics.primitive.Line
 end
 
-ZERO_TOL        = 1e-12;          % below this, an angle or a sine is zero
-RIGHT_ANGLE_TOL = 1e-8;           % radians
+ZERO_TOL         = 1e-12;         % below this, a swept angle is zero
+RIGHT_ANGLE_TOL  = 1e-8;          % radians
 ARROW_HALF_ANGLE = deg2rad(27);   % half opening of the arrowhead
+DATA_PROPERTIES  = ["XData", "YData", "ZData", "RData", "ThetaData"];
 
 % ---- Inputs as 3x1 column vectors ---------------------------------------
 u1     = unitVector(v1, "V1");
@@ -97,16 +109,30 @@ u2     = unitVector(v2, "V2");
 origin = to3(opts.Origin, "Origin");
 R      = opts.Radius;
 
+fixed = intersect(string(fieldnames(lineOpts)), DATA_PROPERTIES);
+if ~isempty(fixed)
+    error("plotAngleArc3d:dataProperty", ...
+        "%s cannot be set: the arc's coordinates are computed by plotAngleArc3d.", ...
+        strjoin(fixed, ", "));
+end
+
 % ---- Plane of the arc and swept angle -----------------------------------
 % The arc is R*(cos(t)*e1 + sin(t)*e2) for t in [0, sweep]: e1 points
 % along V1, e2 is 90 degrees ahead in the direction of rotation.
 [e1, e2, sweep] = arcFrame(u1, u2, opts, ZERO_TOL);
 
+hArc   = gobjects(0);
+hLabel = gobjects(0);
+hArrow = gobjects(0);
+
 if sweep < ZERO_TOL
-    warning("plotAngleArc3d:zeroAngle", ...
-        "V1 and V2 point in the same direction, so there is no angle to draw.");
-    hArc     = gobjects(0);
-    hLabel   = gobjects(0);
+    if isempty(opts.Normal)
+        msg = "V1 and V2 point in the same direction, so there is no angle to draw.";
+    else
+        msg = "V1 and V2 have the same direction once projected onto the " + ...
+              "plane perpendicular to Normal, so there is no angle to draw.";
+    end
+    warning("plotAngleArc3d:zeroAngle", msg);
     labelPos = origin + opts.LabelOffset * R * e1;
     return
 end
@@ -124,25 +150,7 @@ else
 end
 labelPos = origin + opts.LabelOffset * mid;
 
-% ---- Arrowhead: a "V" at the end, in the plane of the arc ---------------
-% It is appended to the same line object after a NaN break, so it shares
-% the arc's style and is deleted with it.
-if opts.Arrow
-    if isempty(opts.ArrowSize)
-        L = R * min(0.2, 0.5 * sweep);  % never longer than half the arc
-    else
-        L = opts.ArrowSize;
-    end
-    tip  = P(:, end);
-    side = cross(cross(e1, e2), tangent);   % in plane, normal to tangent
-    back = -cos(ARROW_HALF_ANGLE) * tangent;
-    head = [tip + L * (back + sin(ARROW_HALF_ANGLE) * side), ...
-            tip, ...
-            tip + L * (back - sin(ARROW_HALF_ANGLE) * side)];
-    P = [P, NaN(3, 1), head];
-end
-
-% ---- Draw ---------------------------------------------------------------
+% ---- Draw the arc -------------------------------------------------------
 if isfield(lineOpts, "Parent")
     parent   = lineOpts.Parent;
     lineOpts = rmfield(lineOpts, "Parent");
@@ -157,7 +165,29 @@ lineArgs = namedargs2cell(lineOpts);
 X    = origin + P;
 hArc = line(X(1, :), X(2, :), X(3, :), "Parent", parent, lineArgs{:});
 
-hLabel = gobjects(0);
+% ---- Arrowhead: a solid "V" at the end, in the plane of the arc ---------
+if opts.Arrow
+    if isempty(opts.ArrowSize)
+        L = R * min(0.2, 0.5 * sweep);  % never longer than half the arc
+    else
+        L = opts.ArrowSize;
+    end
+    tip  = X(:, end);
+    side = cross(cross(e1, e2), tangent);   % in plane, normal to tangent
+    back = -cos(ARROW_HALF_ANGLE) * tangent;
+    H    = [tip + L * (back + sin(ARROW_HALF_ANGLE) * side), ...
+            tip, ...
+            tip + L * (back - sin(ARROW_HALF_ANGLE) * side)];
+    arrowStyle = "-";
+    if hArc.LineStyle == "none"         % hidden arc, hidden arrowhead
+        arrowStyle = "none";
+    end
+    hArrow = line(H(1, :), H(2, :), H(3, :), "Parent", parent, lineArgs{:}, ...
+        "LineStyle", arrowStyle, "Marker", "none");
+    hArrow.Annotation.LegendInformation.IconDisplayStyle = "off";
+end
+
+% ---- Label --------------------------------------------------------------
 if any(strlength(string(opts.Label)) > 0)
     hLabel = text(labelPos(1), labelPos(2), labelPos(3), opts.Label, ...
         "Parent", parent, ...
@@ -170,6 +200,10 @@ end
 % =========================================================================
 function [e1, e2, sweep] = arcFrame(u1, u2, opts, zeroTol)
 %ARCFRAME  In-plane basis (e1 along V1, e2 ahead of it) and swept angle.
+
+% Below this sine, V1 and V2 count as collinear: the cross product is then
+% mostly round-off and cannot define a plane reliably.
+COLLINEAR_TOL = 1e-9;
 
 if ~isempty(opts.Normal)
     if opts.Reflex
@@ -194,16 +228,21 @@ if ~isempty(opts.Normal)
     return
 end
 
-c     = cross(u1, u2);
-s     = norm(c);
-theta = atan2(s, dot(u1, u2));         % in [0, pi], accurate at all angles
+c = cross(u1, u2);
+s = norm(c);
 
-if s > zeroTol
-    n = c / s;
+if s > COLLINEAR_TOL
+    n     = c / s;
+    theta = atan2(s, dot(u1, u2));     % in [0, pi], accurate at all angles
 else
     % V1 and V2 are collinear: any plane through them would do.
     n = perpendicularTo(u1);
-    if theta > pi/2 || opts.Reflex
+    if dot(u1, u2) > 0
+        theta = 0;
+    else
+        theta = pi;
+    end
+    if theta == pi || opts.Reflex
         warning("plotAngleArc3d:undefinedPlane", ...
             "V1 and V2 are collinear, so the plane of the angle is " + ...
             "undefined and an arbitrary one was chosen. Use the Normal " + ...

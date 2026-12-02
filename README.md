@@ -52,7 +52,7 @@ The arc starts on `v1` and ends on `v2`. Vectors can be rows or columns.
 ```matlab
 plotAngleArc3d(v1, v2)
 plotAngleArc3d(v1, v2, Name=Value)
-[hArc, hLabel, labelPos] = plotAngleArc3d(___)
+[hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(___)
 ```
 
 ### Options
@@ -63,22 +63,23 @@ plotAngleArc3d(v1, v2, Name=Value)
 | `Radius` | `0.3` | Arc radius, in data units. |
 | `Reflex` | `false` | Draw the reflex angle (360° minus the minor one), still from `v1` to `v2`. |
 | `Normal` | `[]` | Plane normal. The arc goes counter-clockwise from `v1` to `v2` as seen from the tip of `Normal` (right-hand rule), so it can span 0–360°. `v1` and `v2` are projected onto the plane first. Cannot be combined with `Reflex`. |
-| `RightAngleMarker` | `true` | Draw a square for 90° angles. |
+| `RightAngleMarker` | `true` | Draw a square of side `Radius` for 90° angles. |
 | `NumPoints` | `101` | Number of points along the arc. |
-| `Arrow` | `false` | Draw an arrowhead at the `v2` end. |
+| `Arrow` | `false` | Draw an arrowhead at the `v2` end. It has the arc's color and width, but is always solid and has no markers. |
 | `ArrowSize` | `[]` | Arrowhead side length in data units; `[]` scales it with `Radius`. |
 | `Label` | `""` | Text placed next to the middle of the arc. |
-| `LabelOffset` | `1.25` | Label distance from `Origin`, as a multiple of the arc midpoint distance. |
-| `LabelProperties` | `{}` | Name-value pairs passed to `text`, e.g. `{'Interpreter','latex'}`. |
-| *line properties* | `Color="k"` | Any property of a line object, including `Parent` to choose the axes. |
+| `LabelOffset` | `1.25` | Label distance from `Origin`, as a multiple of the arc midpoint distance (of the outer corner, for the square). |
+| `LabelProperties` | `{}` | Name-value pairs passed to `text`, e.g. `{'Interpreter','latex'}`. They override the default centered alignment. |
+| *line properties* | `Color="k"` | Any property of a `line` object except the data properties (`XData`, `YData`, ...), including `Parent` to choose the axes. |
 
 ### Outputs
 
 | Output | Description |
 |---|---|
-| `hArc` | Line object for the arc and its arrowhead. |
+| `hArc` | Line object for the arc. |
 | `hLabel` | Text object, or empty when there is no `Label`. |
 | `labelPos` | 3×1 point where the label is placed. Returned even without a label, to place your own annotation. |
+| `hArrow` | Line object for the arrowhead, or empty when `Arrow` is `false`. It is left out of legends. |
 
 ### Special cases
 
@@ -86,6 +87,11 @@ plotAngleArc3d(v1, v2, Name=Value)
   one is chosen and a warning is issued. Pass `Normal` to choose it.
 - **Same direction (0°):** nothing is drawn and a warning is issued.
 - **New axes:** `plotAngleArc3d` does not change the view; call `view(3)` to see a 3D arc.
+- **Aspect ratio:** `Radius` and `ArrowSize` are in data units, so the arc looks
+  circular (and the square square) only with `axis equal`. Log-scale axes are not supported.
+- **Apps:** `gca` does not return the `UIAxes` of an app, so pass `Parent=app.UIAxes`.
+- **Dark theme (R2025a+):** the default black arc does not adapt to a dark figure
+  theme; set `Color` explicitly if you use one.
 
 ## Examples
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.1.0 — 2026-12-03
+
+### Changed
+- The arrowhead is now a separate line object, returned as a fourth output
+  `hArrow`. It keeps the arc's color and width but is always solid and has no
+  markers, so it no longer looks broken on dashed or dotted arcs. It is left out
+  of legends. `hArc` now holds only the arc.
+- Vectors within about 1e-9 of being collinear are treated as collinear, so they
+  get the documented fallback plane and warning instead of a plane computed from
+  round-off.
+
+### Fixed
+- Line options are now checked against `line` objects (what the function draws)
+  rather than `plot` lines. Options that only `plot` lines have, such as
+  `XDataSource` (and `SeriesIndex` before R2023b), are refused up front instead of
+  crashing inside `line`.
+- `XData`, `YData` and `ZData` are refused with a clear error instead of silently
+  replacing the arc.
+- With `Normal`, the zero-angle warning now says that the projections coincide,
+  rather than that the vectors point in the same direction.
+
+### Documentation
+- Notes on `axis equal`, log-scale axes, app `UIAxes` and dark figure themes.
+- `LabelOffset` for the right-angle square is measured from its outer corner.
+
+### Tests
+- 22 new tests (55 in all): arrowhead direction on arcs, squares and reflex angles; default
+  arrow size; `Normal` at exactly 90° and near 360°; label types and positions;
+  tolerance boundaries; warnings that must not fire; rejected options.
+
 ## 2.0.0 — 2026-11-17
 
 Complete rewrite. **The calling syntax has changed**; see
