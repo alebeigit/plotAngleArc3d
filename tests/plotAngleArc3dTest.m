@@ -251,8 +251,10 @@ v1 = [1 2 3]; v2 = [-1 0.5 2]; R = 0.3;
 tc.verifyEqual(tip, R*unit(v2), AbsTol=1e-12);
 % The minor arc arrives at V2 travelling along n x u2; the reflex one
 % arrives from the other side, along -(n x u2).
+% travel comes from the last chord, within half a step (~0.03 rad) of the
+% tangent, so compare directions: ~1 if right, -1 if the arrow is reversed.
 n = unit(cross(v1, v2));
-tc.verifyEqual(travel, -unit(cross(n, unit(v2))), AbsTol=0.02);
+tc.verifyGreaterThan(travel' * -unit(cross(n, unit(v2))), 0.99);
 end
 
 function testDefaultArrowSizeOnSmallAngle(tc)
