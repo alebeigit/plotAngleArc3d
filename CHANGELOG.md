@@ -26,7 +26,7 @@
 - `LabelOffset` for the right-angle square is measured from its outer corner.
 
 ### Tests
-- 22 new tests (55 in all): arrowhead direction on arcs, squares and reflex angles; default
+- 21 new tests (54 in all): arrowhead direction on arcs, squares and reflex angles; default
   arrow size; `Normal` at exactly 90° and near 360°; label types and positions;
   tolerance boundaries; warnings that must not fire; rejected options.
 
