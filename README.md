@@ -64,8 +64,8 @@ plotAngleArc3d(v1, v2, Name=Value)
 | `Reflex` | `false` | Draw the reflex angle (360° minus the minor one), still from `v1` to `v2`. |
 | `Normal` | `[]` | Plane normal. The arc goes counter-clockwise from `v1` to `v2` as seen from the tip of `Normal` (right-hand rule), so it can span 0–360°. `v1` and `v2` are projected onto the plane first. Cannot be combined with `Reflex`. |
 | `RightAngleMarker` | `true` | Draw a square of side `Radius` for 90° angles. |
-| `NumPoints` | `101` | Number of points along the arc. |
-| `Arrow` | `false` | Draw an arrowhead at the `v2` end. It has the arc's color and width, but is always solid and has no markers. |
+| `NumPoints` | `101` | Number of points along the arc (the right-angle square always has 3). |
+| `Arrow` | `false` | Draw an arrowhead at the `v2` end. It gets the arc's line properties (color, width, `Tag`, `Visible`, ...) except callbacks, but is always solid and has no markers. |
 | `ArrowSize` | `[]` | Arrowhead side length in data units; `[]` scales it with `Radius`. |
 | `Label` | `""` | Text placed next to the middle of the arc. |
 | `LabelOffset` | `1.25` | Label distance from `Origin`, as a multiple of the arc midpoint distance (of the outer corner, for the square). |
@@ -85,7 +85,10 @@ plotAngleArc3d(v1, v2, Name=Value)
 
 - **Opposite vectors (180°):** the plane of the angle is undefined, so an arbitrary
   one is chosen and a warning is issued. Pass `Normal` to choose it.
-- **Same direction (0°):** nothing is drawn and a warning is issued.
+- **Same direction (0°):** nothing is drawn and a warning is issued. With
+  `Reflex=true`, a full circle is drawn in an arbitrary plane, with a warning.
+- **Almost parallel:** vectors less than about 1e-9 rad from parallel count as
+  exactly parallel (same direction) or exactly opposite.
 - **New axes:** `plotAngleArc3d` does not change the view; call `view(3)` to see a 3D arc.
 - **Aspect ratio:** `Radius` and `ArrowSize` are in data units, so the arc looks
   circular (and the square square) only with `axis equal`. Log-scale axes are not supported.
@@ -116,18 +119,18 @@ Version 2.0 replaced the positional inputs of the
 [File Exchange version](https://www.mathworks.com/matlabcentral/fileexchange/127654-plot-any-three-dimensional-3d-angle)
 with name-value options:
 
-| 1.x | 2.0 |
+| 1.x input or output | 2.x equivalent |
 |---|---|
 | `plotAngleArc3d(+1, v1, v2)` | `plotAngleArc3d(v1, v2)` |
 | `plotAngleArc3d(-1, v1, v2)` | `plotAngleArc3d(v1, v2, Reflex=true)` |
 | `originvec` | `Origin=originvec` |
-| `ArcRadius` | `Radius=r` |
+| `ArcRadius` | `Radius=ArcRadius` |
 | `ArcStyle = {'-r', 'LineWidth', 1.7}` | `Color="r", LineWidth=1.7` |
-| `ArcLabel` | `Label="..."` |
-| `ArcLabelStyle` | `LabelProperties={...}` |
+| `ArcLabel` | `Label=ArcLabel` |
+| `ArcLabelStyle` | `LabelProperties=ArcLabelStyle` |
 | `ArrowedAngle = 1` | `Arrow=true` |
 | `ArrowedAngle = s` (s ≠ 1) | `Arrow=true, ArrowSize=s` |
-| `[h, AngleArcLabelvec]` | `[hArc, ~, labelPos]` |
+| `[h, AngleArcLabelvec]` | `[hArc, ~, labelPos]`; the arrowhead is a separate 4th output, `hArrow` |
 
 See the [changelog](CHANGELOG.md) for everything that changed, including bug fixes.
 

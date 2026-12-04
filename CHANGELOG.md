@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.1 — 2026-12-04
+
+### Fixed
+- The arrowhead no longer copies the arc's callbacks (`CreateFcn`, `DeleteFcn`,
+  `ButtonDownFcn`), so a `CreateFcn` no longer runs twice. Other line properties,
+  including `Tag` and `Visible`, still apply to both.
+- `Normal` must be empty or a vector; a matrix is refused up front.
+
+### Documentation
+- Version number in the help text.
+- Notes on almost-parallel vectors (within about 1e-9 rad), parallel vectors with
+  `Reflex=true`, and `NumPoints` on the right-angle square.
+- Clearer "Upgrading from 1.x" table.
+
+### Tests
+- Tighter arrowhead checks against the exact tangent; checks with a non-zero
+  `Origin`, an `hgtransform` parent, `Tag`/`Visible` propagation, and an unchanged
+  view and hold state.
+
 ## 2.1.0 — 2026-12-03
 
 ### Changed
@@ -26,7 +45,7 @@
 - `LabelOffset` for the right-angle square is measured from its outer corner.
 
 ### Tests
-- 21 new tests (54 in all): arrowhead direction on arcs, squares and reflex angles; default
+- 22 new tests (54 in all): arrowhead direction on arcs, squares and reflex angles; default
   arrow size; `Normal` at exactly 90° and near 360°; label types and positions;
   tolerance boundaries; warnings that must not fire; rejected options.
 
