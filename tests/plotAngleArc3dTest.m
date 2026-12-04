@@ -36,6 +36,14 @@ P      = arcPoints(hArc);
 travel = unit(P(:, end) - P(:, end-1));
 end
 
+function verifyArrowShape(tc, tip, barbs, L, tangent)
+% Barbs of length L, symmetric about the exact end tangent, trailing it.
+tangent = unit(tangent);
+tc.verifyEqual(vecnorm(barbs - tip), [L L], AbsTol=1e-12);
+tc.verifyEqual(sum(barbs - tip, 2), -2*L*cosd(27)*tangent, AbsTol=1e-12);
+tc.verifyEqual(norm(barbs(:, 1) - barbs(:, 2)), 2*L*sind(27), AbsTol=1e-12);
+end
+
 function [msg, id] = lastWarningOf(f)
 % Run f and return the last warning it issued. The warning stays enabled
 % (so LASTWARN records it); EVALC keeps it out of the test log.
@@ -199,11 +207,14 @@ end
 
 function testNormalResolvesAntiparallel(tc)
 % No warning: Normal tells which half-circle to draw.
+R = 0.3;
 h = tc.verifyWarningFree(@() plotAngleArc3d([1 0 0], [-1 0 0], ...
     Normal=[0 1 0], Parent=tc.TestData.ax));
 P = arcPoints(h);
 % Counter-clockwise about +y from +x goes through -z.
 tc.verifyLessThan(P(3, 51), 0);
+tc.verifyEqual(P(:, end), R*[-1; 0; 0], AbsTol=1e-12);
+tc.verifyEqual(polylineLength(P), R*pi, RelTol=1e-3);
 end
 
 % ---- Arrowhead -----------------------------------------------------------
@@ -223,12 +234,13 @@ tc.verifyEqual(H(3, :), [0 0 0], AbsTol=1e-12);   % stays in the plane z = 0
 end
 
 function testArrowPointsAlongTravel(tc)
-% Both barbs trail behind the tip: a backwards arrow would fail this.
+% Against the exact end tangent: a backwards arrow, or both barbs on the
+% same side, would fail this.
 L = 0.05;
 [h, ~, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, ArrowSize=L, ...
     Parent=tc.TestData.ax);
-[tip, barbs, travel] = arrowGeometry(h, ha);
-tc.verifyEqual(travel' * (barbs - tip), -L*cosd(27)*[1 1], AbsTol=2e-4);
+[tip, barbs] = arrowGeometry(h, ha);
+verifyArrowShape(tc, tip, barbs, L, unit([-1 1 0]));
 end
 
 function testArrowOnRightAngleSquare(tc)
@@ -239,22 +251,33 @@ R = 0.5;
 [tip, barbs, travel] = arrowGeometry(h, ha);
 tc.verifyEqual(tip, [0; R; 0], AbsTol=1e-12);
 tc.verifyEqual(travel, [-1; 0; 0], AbsTol=1e-12);
-tc.verifyEqual(vecnorm(barbs - tip), 0.2*R*[1 1], AbsTol=1e-12);
-tc.verifyEqual(travel' * (barbs - tip), -0.2*R*cosd(27)*[1 1], AbsTol=1e-12);
+verifyArrowShape(tc, tip, barbs, 0.2*R, [-1; 0; 0]);
 end
 
 function testArrowOnReflexFollowsLongWay(tc)
 v1 = [1 2 3]; v2 = [-1 0.5 2]; R = 0.3;
 [h, ~, ~, ha] = plotAngleArc3d(v1, v2, Reflex=true, Arrow=true, Radius=R, ...
     Parent=tc.TestData.ax);
-[tip, ~, travel] = arrowGeometry(h, ha);
+[tip, barbs] = arrowGeometry(h, ha);
 tc.verifyEqual(tip, R*unit(v2), AbsTol=1e-12);
 % The minor arc arrives at V2 travelling along n x u2; the reflex one
 % arrives from the other side, along -(n x u2).
-% travel comes from the last chord, within half a step (~0.03 rad) of the
-% tangent, so compare directions: ~1 if right, -1 if the arrow is reversed.
 n = unit(cross(v1, v2));
-tc.verifyGreaterThan(travel' * -unit(cross(n, unit(v2))), 0.99);
+L = R*0.2;                                % default size on a large arc
+verifyArrowShape(tc, tip, barbs, L, -unit(cross(n, unit(v2))));
+end
+
+function testArrowAndLabelFollowOrigin(tc)
+o = [1; -2; 3]; R = 0.5; v2 = [1 1 1];
+[~, ~, pos, ha] = plotAngleArc3d([1 0 0], v2, Origin=o, Radius=R, ...
+    LabelOffset=2, Arrow=true, Parent=tc.TestData.ax);
+tc.verifyEqual(pos, o + 2*R*unit([1; 0; 0] + unit(v2)), AbsTol=1e-12);
+H = arcPoints(ha);
+tc.verifyEqual(H(:, 2), o + R*unit(v2), AbsTol=1e-12);
+% The zero-angle early return also offsets labelPos by Origin.
+[~, ~, pos] = tc.verifyWarning(@() plotAngleArc3d([1 0 0], [2 0 0], Origin=o, ...
+    Parent=tc.TestData.ax), "plotAngleArc3d:zeroAngle");
+tc.verifyEqual(pos, o + 1.25*0.3*[1; 0; 0], AbsTol=1e-12);
 end
 
 function testDefaultArrowSizeOnSmallAngle(tc)
@@ -340,12 +363,31 @@ tc.verifyEqual(char(h.LineStyle), ':');
 tc.verifyEqual(char(h.Tag), 'myArc');
 end
 
-function testDoesNotClearAxesWhenHoldIsOff(tc)
+function testArrowGetsTagAndVisibleButNotCallbacks(tc)
+ax = tc.TestData.ax;
+counter = 0;
+    function count(~, ~)
+        counter = counter + 1;
+    end
+[~, ~, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, Tag="a1", ...
+    Visible="off", CreateFcn=@count, Parent=ax);
+tc.verifyEqual(char(ha.Tag), 'a1');
+tc.verifyEqual(char(ha.Visible), 'off');
+tc.verifyNumElements(findobj(ax, "Tag", "a1"), 2);   % one findobj removes both
+tc.verifyEqual(counter, 1);                          % CreateFcn ran for the arc only
+tc.verifyEmpty(ha.CreateFcn);
+end
+
+function testDoesNotClearAxesOrChangeView(tc)
 ax = tc.TestData.ax;
 hold(ax, "off");
 p = plot3(ax, [0 1], [0 1], [0 1]);
+v = ax.View;
+np = ax.NextPlot;
 plotAngleArc3d([1 0 0], [0 1 1], Arrow=true, Label="x", Parent=ax);
 tc.verifyTrue(isvalid(p));
+tc.verifyEqual(ax.View, v);
+tc.verifyEqual(ax.NextPlot, np);
 end
 
 function testUsesCurrentAxesByDefault(tc)
@@ -359,9 +401,20 @@ cleanup = onCleanup(@() close(other.Parent));
 % Make the fixture axes current without making its figure visible.
 set(groot, "CurrentFigure", tc.TestData.fig);
 tc.TestData.fig.CurrentAxes = tc.TestData.ax;
-[h, hl] = plotAngleArc3d([1 0 0], [1 1 0], Label="a", Parent=other);
+[h, hl, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Label="a", Arrow=true, ...
+    Parent=other);
 tc.verifyEqual(h.Parent, other);
 tc.verifyEqual(hl.Parent, other);
+tc.verifyEqual(ha.Parent, other);
+tc.verifyEmpty(tc.TestData.ax.Children);
+end
+
+function testHgtransformParent(tc)
+g = hgtransform(tc.TestData.ax);
+[h, hl, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, Label="a", Parent=g);
+tc.verifySameHandle(h.Parent, g);
+tc.verifySameHandle(hl.Parent, g);
+tc.verifySameHandle(ha.Parent, g);
 end
 
 % ---- Degenerate cases ----------------------------------------------------
@@ -400,9 +453,11 @@ end
 
 function testNearlyAntiparallelUsesFallbackPlane(tc)
 % A sine of 1e-11 is round-off territory: use the documented fallback
-% plane (+z normal here) instead of a plane made of noise.
+% plane (+z normal here) instead of a plane made of noise. The tilt in V2
+% makes the "noise" plane differ from the fallback: with it, the middle of
+% the arc would rise to z = 0.21.
 R = 0.3;
-h = tc.verifyWarning(@() plotAngleArc3d([1 0 0], [-1 1e-11 0], ...
+h = tc.verifyWarning(@() plotAngleArc3d([1 0 0], [-1 1e-11 1e-11], ...
     Parent=tc.TestData.ax), "plotAngleArc3d:undefinedPlane");
 tc.verifyEqual(h.ZData, zeros(size(h.ZData)), AbsTol=1e-15);
 tc.verifyEqual(polylineLength(arcPoints(h)), R*pi, RelTol=1e-3);
@@ -470,11 +525,20 @@ tc.verifyError(@() plotAngleArc3d([1 0 0], [1 1 0], ZData=[0 1], Parent=ax), ...
 tc.verifyEmpty(ax.Children);
 end
 
-function testPlotOnlyPropertyRejectedUpFront(tc)
-% XDataSource exists on PLOT lines but not on LINE objects: it must be
-% refused by argument validation, before anything is drawn.
+function testPlotOnlyPropertyRejected(tc)
+% XDataSource exists on PLOT lines but not on LINE objects: it is refused
+% and nothing is drawn. (This does not prove where it is refused, since
+% LINE would also refuse it.)
 ax = tc.TestData.ax;
 tc.verifyError(@() plotAngleArc3d([1 0 0], [1 1 0], XDataSource="x", Parent=ax), ...
     ?MException);
 tc.verifyEmpty(ax.Children);
+end
+
+function testNormalMustBeEmptyOrVector(tc)
+ax = tc.TestData.ax;
+tc.verifyError(@() plotAngleArc3d([1 0 0], [0 1 0], Normal=eye(3), Parent=ax), ...
+    ?MException);
+tc.verifyEmpty(ax.Children);
+tc.verifyWarningFree(@() plotAngleArc3d([1 0 0], [0 1 0], Normal=[], Parent=ax));
 end

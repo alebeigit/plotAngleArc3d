@@ -27,12 +27,14 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %                       combined with Reflex.                  []
 %     RightAngleMarker  Draw a square of side Radius for 90-degree
 %                       angles.                                true
-%     NumPoints         Number of points along the arc.        101
+%     NumPoints         Number of points along the arc (the square
+%                       always has 3).                         101
 %
 %   Arrowhead
-%     Arrow             Draw an arrowhead at the V2 end. It has the
-%                       arc's color and width but is always solid and
-%                       has no markers.                        false
+%     Arrow             Draw an arrowhead at the V2 end. It gets the
+%                       arc's line properties (color, width, Tag,
+%                       Visible, ...) except callbacks, but is always
+%                       solid and has no markers.              false
 %     ArrowSize         Arrowhead side length, in data units.
 %                       [] scales it with Radius.              []
 %
@@ -64,6 +66,9 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %   - Radius and ArrowSize are in data units: the arc looks circular and
 %     the square square only with equal data aspect ratio (axis equal).
 %     Log-scale axes are not supported.
+%   - Vectors less than about 1e-9 rad from being parallel count as
+%     pointing in the same direction (nothing is drawn, with a warning),
+%     or, when opposite, as exactly opposite (with a warning).
 %
 %   Example
 %     v1 = [1 0 0];
@@ -77,6 +82,7 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %
 %   See also LINE, TEXT, QUIVER3.
 
+%   Version 2.1.1 (2026-12-04)
 %   Copyright (c) 2023-2026 Alessandro Beolchi
 %   Distributed under the BSD 3-Clause License (see LICENSE).
 
@@ -86,7 +92,7 @@ arguments
     opts.Origin {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector} = [0 0 0]
     opts.Radius (1,1) double {mustBePositive, mustBeFinite} = 0.3
     opts.Reflex (1,1) logical = false
-    opts.Normal {mustBeNumeric, mustBeReal, mustBeFinite} = []
+    opts.Normal {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVectorOrEmpty} = []
     opts.RightAngleMarker (1,1) logical = true
     opts.NumPoints (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(opts.NumPoints, 2)} = 101
     opts.Arrow (1,1) logical = false
@@ -182,7 +188,15 @@ if opts.Arrow
     if hArc.LineStyle == "none"         % hidden arc, hidden arrowhead
         arrowStyle = "none";
     end
-    hArrow = line(H(1, :), H(2, :), H(3, :), "Parent", parent, lineArgs{:}, ...
+    % Callbacks belong to the arc only: copying them would run CreateFcn
+    % twice and fire DeleteFcn/ButtonDownFcn for the arrowhead too.
+    arrowOpts = lineOpts;
+    callbacks = intersect(fieldnames(arrowOpts), {'CreateFcn', 'DeleteFcn', 'ButtonDownFcn'});
+    if ~isempty(callbacks)
+        arrowOpts = rmfield(arrowOpts, callbacks);
+    end
+    arrowArgs = namedargs2cell(arrowOpts);
+    hArrow = line(H(1, :), H(2, :), H(3, :), "Parent", parent, arrowArgs{:}, ...
         "LineStyle", arrowStyle, "Marker", "none");
     hArrow.Annotation.LegendInformation.IconDisplayStyle = "off";
 end
@@ -272,6 +286,14 @@ else
     n = x - dot(x, u) * u;
 end
 n = n / norm(n);
+end
+
+% =========================================================================
+function mustBeVectorOrEmpty(v)
+%MUSTBEVECTOROREMPTY  Argument validator: [] or a vector.
+if ~isempty(v) && ~isvector(v)
+    error("plotAngleArc3d:badSize", "Normal must be empty or a vector.");
+end
 end
 
 % =========================================================================
