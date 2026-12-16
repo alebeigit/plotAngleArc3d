@@ -234,7 +234,7 @@ tc.verifyEqual(H(3, :), [0 0 0], AbsTol=1e-12);   % stays in the plane z = 0
 end
 
 function testArrowPointsAlongTravel(tc)
-% Against the exact end tangent: a backwards arrow, or both barbs on the
+% Against the exact end tangent: a backward arrow, or both barbs on the
 % same side, would fail this.
 L = 0.05;
 [h, ~, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, ArrowSize=L, ...
@@ -260,7 +260,7 @@ v1 = [1 2 3]; v2 = [-1 0.5 2]; R = 0.3;
     Parent=tc.TestData.ax);
 [tip, barbs] = arrowGeometry(h, ha);
 tc.verifyEqual(tip, R*unit(v2), AbsTol=1e-12);
-% The minor arc arrives at V2 travelling along n x u2; the reflex one
+% The minor arc arrives at V2 traveling along n x u2; the reflex one
 % arrives from the other side, along -(n x u2).
 n = unit(cross(v1, v2));
 L = R*0.2;                                % default size on a large arc
@@ -348,7 +348,7 @@ function testLabelPropertiesOverrideDefaults(tc)
 tc.verifyEqual(char(hl.HorizontalAlignment), 'left');
 end
 
-% ---- Graphics behaviour --------------------------------------------------
+% ---- Graphics behavior ---------------------------------------------------
 function testDefaultColorIsBlack(tc)
 h = plotAngleArc3d([1 0 0], [1 1 0], Parent=tc.TestData.ax);
 tc.verifyEqual(h.Color, [0 0 0]);
