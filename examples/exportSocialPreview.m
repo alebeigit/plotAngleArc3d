@@ -19,7 +19,7 @@ T = axes(fig, Position=[0 0 1 1], Visible="off", XLim=[0 1], YLim=[0 1]);
 write = @(x, y, str, sz, color) text(T, x, y, str, Interpreter="latex", FontSize=sz, Color=color);
 write(0.06, 0.845, "plotAngleArc3d", 54, ink);
 write(0.06, 0.725, "Mark the angle between two vectors in 3D", 22, ink);
-line(T, [0.06 0.52], [0.655 0.655], Color=gray, LineWidth=1.2);
+line(T, [0.06 0.52], [0.655 0.655], Color=gray, LineWidth=2.5);  % survives the shrinking to a link card
 write(0.06, 0.565, "\texttt{plotAngleArc3d(v1, v2, Arrow=true, ...}", 18, teal);
 write(0.06, 0.500, "\texttt{\ \ \ \ Label=""\char92theta"")}", 18, teal);
 features = ["Minor, reflex and $0$--$360^\circ$ angles"
