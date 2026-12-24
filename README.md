@@ -60,10 +60,10 @@ plotAngleArc3d(v1, v2, Name=Value)
 | Name | Default | Description |
 |---|---|---|
 | `Origin` | `[0 0 0]` | Common tail of `v1` and `v2`. |
-| `Radius` | `0.3` | Arc radius, in data units. |
+| `Radius` | `[]` | Arc radius, in data units; `[]` makes it 0.3 times the length of the shorter vector. |
 | `Reflex` | `false` | Draw the reflex angle (360° minus the minor one), still from `v1` to `v2`. |
 | `Normal` | `[]` | Plane normal. The arc goes counter-clockwise from `v1` to `v2` as seen from the tip of `Normal` (right-hand rule), so it can span 0–360°. `v1` and `v2` are projected onto the plane first. Cannot be combined with `Reflex`. |
-| `RightAngleMarker` | `true` | Draw a square of side `Radius` for 90° angles. |
+| `RightAngleMarker` | `true` | Draw a square of side `Radius` for 90° angles (to within about 0.06°, so vectors rounded to 3 or more decimals normally count too). |
 | `NumPoints` | `101` | Number of points along the arc (the right-angle square always has 3). |
 | `Arrow` | `false` | Draw an arrowhead at the `v2` end. It gets the arc's line properties (color, width, `Tag`, `Visible`, ...) except callbacks, but is always solid and has no markers. |
 | `ArrowSize` | `[]` | Arrowhead side length in data units; `[]` scales it with `Radius`. |
@@ -80,6 +80,15 @@ plotAngleArc3d(v1, v2, Name=Value)
 | `hLabel` | Text object, or empty when there is no `Label`. |
 | `labelPos` | 3×1 point where the label is placed. Returned even without a label, to place your own annotation. |
 | `hArrow` | Line object for the arrowhead, or empty when `Arrow` is `false`. It is left out of legends. |
+
+`delete(hArc)` removes only the arc. To remove everything at once, for example in an
+animation, draw into a group and delete that:
+
+```matlab
+g = hgtransform;
+plotAngleArc3d(v1, v2, Arrow=true, Label="\theta", Parent=g);
+delete(g)   % arc, arrowhead and label
+```
 
 ### Special cases
 
@@ -122,12 +131,12 @@ with name-value options:
 | 1.x input or output | 2.x equivalent |
 |---|---|
 | `plotAngleArc3d(+1, v1, v2)` | `plotAngleArc3d(v1, v2)` |
-| `plotAngleArc3d(-1, v1, v2)` | `plotAngleArc3d(v1, v2, Reflex=true)` |
+| `plotAngleArc3d(-1, v1, v2)` | `plotAngleArc3d(v1, v2, Reflex=true)`; the arrowhead is now at `v2`, so swap `v1` and `v2` to keep it at `v1` |
 | `originvec` | `Origin=originvec` |
-| `ArcRadius` | `Radius=ArcRadius` |
+| `ArcRadius` | `Radius=ArcRadius`; if you left it out, `Radius=0.3` gives the 1.x size |
 | `ArcStyle = {'-r', 'LineWidth', 1.7}` | `Color="r", LineWidth=1.7` |
 | `ArcLabel` | `Label=ArcLabel` |
-| `ArcLabelStyle` | `LabelProperties=ArcLabelStyle` |
+| `ArcLabelStyle` | `LabelProperties=ArcLabelStyle`; labels are now centered, add `'HorizontalAlignment', 'left'` for the 1.x placement |
 | `ArrowedAngle = 1` | `Arrow=true` |
 | `ArrowedAngle = s` (s ≠ 1) | `Arrow=true, ArrowSize=s` |
 | `[h, AngleArcLabelvec]` | `[hArc, ~, labelPos]`; the arrowhead is a separate 4th output, `hArrow` |

@@ -116,6 +116,17 @@ P = arcPoints(h);
 tc.verifyEqual(P(:, end), [2; 3; 0] + 0.3*unit([1 1 0]), AbsTol=1e-12);
 end
 
+function testDefaultRadiusFollowsShorterVector(tc)
+% 0.3 times the shorter vector (length 5 here), whichever comes first.
+ax = tc.TestData.ax;
+h = plotAngleArc3d([3 4 0], [20 0 0], Parent=ax);
+P = arcPoints(h);
+tc.verifyEqual(P(:, 1), 1.5*[0.6; 0.8; 0], AbsTol=1e-12);
+h = plotAngleArc3d([20 0 0], int32([3 4 0]), Radius=[], Parent=ax);
+P = arcPoints(h);
+tc.verifyEqual(P(:, 1), [1.5; 0; 0], AbsTol=1e-12);
+end
+
 % ---- Right angle -----------------------------------------------------------
 function testRightAngleSquare(tc)
 R = 0.4;
@@ -139,8 +150,14 @@ tc.verifyEqual(polylineLength(arcPoints(h)), R*3*pi/2, RelTol=1e-3);
 end
 
 function testJustOutsideRightAngleToleranceIsArc(tc)
-h = plotAngleArc3d([1 0 0], [1e-6 1 0], Parent=tc.TestData.ax);
+h = plotAngleArc3d([1 0 0], [2e-3 1 0], Parent=tc.TestData.ax);
 tc.verifyNumElements(h.XData, 101);
+end
+
+function testRoundedRightAngleIsSquare(tc)
+% Perpendicular vectors rounded to 3 decimals: 2.2e-5 rad off 90 degrees.
+h = plotAngleArc3d([0.866 0.5 0], [0.433 -0.75 0.5], Parent=tc.TestData.ax);
+tc.verifyNumElements(h.XData, 3);
 end
 
 function testSquareLabelGoesPastOuterCorner(tc)
@@ -203,6 +220,15 @@ function testNormalNear360IsZeroAngle(tc)
 h = tc.verifyWarning(@() plotAngleArc3d([1 0 0], [1 -1e-14 0], ...
     Normal=[0 0 1], Parent=tc.TestData.ax), "plotAngleArc3d:zeroAngle");
 tc.verifyEmpty(h);
+end
+
+function testNormalAlmostSameDirectionIsZeroAngle(tc)
+% 1e-10 rad to either side of V1: no invisible arc, no full circle.
+for dy = [-1e-10, 1e-10]
+    h = tc.verifyWarning(@() plotAngleArc3d([1 0 0], [1 dy 0], ...
+        Normal=[0 0 1], Parent=tc.TestData.ax), "plotAngleArc3d:zeroAngle");
+    tc.verifyEmpty(h);
+end
 end
 
 function testNormalResolvesAntiparallel(tc)
@@ -303,6 +329,24 @@ function testArrowHiddenWithHiddenArc(tc)
 [~, ~, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, LineStyle="none", ...
     Parent=tc.TestData.ax);
 tc.verifyEqual(char(ha.LineStyle), 'none');
+end
+
+function testArrowShownOnMarkerOnlyArc(tc)
+[~, ~, ~, ha] = plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, LineStyle="none", ...
+    Marker=".", Parent=tc.TestData.ax);
+tc.verifyEqual(char(ha.LineStyle), '-');
+tc.verifyEqual(char(ha.Marker), 'none');
+end
+
+function testArrowStaysOutOfExistingLegend(tc)
+% The legend is there first and updates itself when the arc is added.
+ax = tc.TestData.ax;
+line(ax, [0 1], [0 1], [0 1], DisplayName="data");
+lgd = legend(ax);
+drawnow
+plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, DisplayName="angle", Parent=ax);
+drawnow
+tc.verifyEqual(string(lgd.String), ["data", "angle"]);
 end
 
 function testNoArrowByDefault(tc)
@@ -415,6 +459,8 @@ g = hgtransform(tc.TestData.ax);
 tc.verifySameHandle(h.Parent, g);
 tc.verifySameHandle(hl.Parent, g);
 tc.verifySameHandle(ha.Parent, g);
+delete(g);                       % removes arc, arrowhead and label together
+tc.verifyEmpty(tc.TestData.ax.Children);
 end
 
 % ---- Degenerate cases ----------------------------------------------------
@@ -444,6 +490,16 @@ R = 0.3;
 h = tc.verifyWarning(@() plotAngleArc3d([0 0 1], [0 0 3], Reflex=true, ...
     Parent=tc.TestData.ax), "plotAngleArc3d:undefinedPlane");
 tc.verifyEqual(polylineLength(arcPoints(h)), 2*pi*R, RelTol=1e-3);
+end
+
+function testCollinearWarningAdvice(tc)
+% Normal settles opposite vectors, but it cannot help with a full circle.
+msg = lastWarningOf(@() plotAngleArc3d([1 0 0], [-1 0 0], Parent=tc.TestData.ax));
+tc.verifySubstring(msg, "Normal");
+[msg, id] = lastWarningOf(@() plotAngleArc3d([1 0 0], [2 0 0], Reflex=true, ...
+    Parent=tc.TestData.ax));
+tc.verifyEqual(id, 'plotAngleArc3d:undefinedPlane');
+tc.verifyFalse(contains(msg, "Normal"));
 end
 
 function testNearlyRightAngleWithinTolerance(tc)
@@ -532,6 +588,13 @@ function testPlotOnlyPropertyRejected(tc)
 ax = tc.TestData.ax;
 tc.verifyError(@() plotAngleArc3d([1 0 0], [1 1 0], XDataSource="x", Parent=ax), ...
     ?MException);
+tc.verifyEmpty(ax.Children);
+end
+
+function testWrongLabelPropertyLeavesNothingBehind(tc)
+ax = tc.TestData.ax;
+tc.verifyError(@() plotAngleArc3d([1 0 0], [1 1 0], Arrow=true, Label="x", ...
+    LabelProperties={'FontSze', 14}, Parent=ax), ?MException);
 tc.verifyEmpty(ax.Children);
 end
 

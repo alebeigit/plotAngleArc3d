@@ -1,11 +1,11 @@
 function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpts)
 %PLOTANGLEARC3D  Draw the arc marking the angle between two vectors in 3D.
 %
-%   PLOTANGLEARC3D(V1, V2) draws, in the current axes, a circular arc of
-%   radius 0.3 centered at the origin that spans the angle between vectors
-%   V1 and V2 (the smaller one, between 0 and 180 degrees). The arc starts
-%   on V1 and ends on V2. When V1 and V2 are perpendicular, a square (the
-%   usual right-angle symbol) is drawn instead of the arc.
+%   PLOTANGLEARC3D(V1, V2) draws, in the current axes, a circular arc
+%   centered at the origin that spans the angle between vectors V1 and V2
+%   (the smaller one, between 0 and 180 degrees). The arc starts on V1 and
+%   ends on V2. When V1 and V2 are perpendicular, a square (the usual
+%   right-angle symbol) is drawn instead of the arc.
 %
 %   V1 and V2 are 3-element vectors (row or column). 2-element vectors are
 %   accepted too and are taken to lie in the z = 0 plane.
@@ -14,7 +14,9 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %
 %   Geometry
 %     Origin            Common tail of V1 and V2.              [0 0 0]
-%     Radius            Arc radius, in data units.             0.3
+%     Radius            Arc radius, in data units. [] makes it 0.3
+%                       times the length of the shorter vector.
+%                                                              []
 %     Reflex            true draws the reflex angle (360 degrees minus
 %                       the smaller one), still going from V1 to V2.
 %                                                              false
@@ -26,7 +28,9 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %                       the plane perpendicular to Normal. Cannot be
 %                       combined with Reflex.                  []
 %     RightAngleMarker  Draw a square of side Radius for 90-degree
-%                       angles.                                true
+%                       angles (to within about 0.06 degrees, so
+%                       vectors rounded to 3 or more decimals
+%                       normally count too).                   true
 %     NumPoints         Number of points along the arc (the square
 %                       always has 3).                         101
 %
@@ -82,7 +86,7 @@ function [hArc, hLabel, labelPos, hArrow] = plotAngleArc3d(v1, v2, opts, lineOpt
 %
 %   See also LINE, TEXT, QUIVER3.
 
-%   Version 2.1.1 (2026-12-04)
+%   Version 2.2.0 (2026-12-24)
 %   Copyright (c) 2023-2026 Alessandro Beolchi
 %   Distributed under the BSD 3-Clause License (see LICENSE).
 
@@ -90,7 +94,7 @@ arguments
     v1 {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}
     v2 {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector}
     opts.Origin {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVector} = [0 0 0]
-    opts.Radius (1,1) double {mustBePositive, mustBeFinite} = 0.3
+    opts.Radius double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
     opts.Reflex (1,1) logical = false
     opts.Normal {mustBeNumeric, mustBeReal, mustBeFinite, mustBeVectorOrEmpty} = []
     opts.RightAngleMarker (1,1) logical = true
@@ -104,8 +108,9 @@ arguments
     lineOpts.?matlab.graphics.primitive.Line
 end
 
-ZERO_TOL         = 1e-12;         % below this, a swept angle is zero
-RIGHT_ANGLE_TOL  = 1e-8;          % radians
+DEFAULT_RADIUS   = 0.3;           % relative to the shorter vector
+ZERO_TOL         = 1e-9;          % radians; below this, the angle is zero
+RIGHT_ANGLE_TOL  = 1e-3;          % radians; lets in most vectors rounded to 3 decimals
 ARROW_HALF_ANGLE = deg2rad(27);   % half opening of the arrowhead
 DATA_PROPERTIES  = ["XData", "YData", "ZData", "RData", "ThetaData"];
 
@@ -114,6 +119,9 @@ u1     = unitVector(v1, "V1");
 u2     = unitVector(v2, "V2");
 origin = to3(opts.Origin, "Origin");
 R      = opts.Radius;
+if isempty(R)
+    R = DEFAULT_RADIUS * min(norm(to3(v1, "V1")), norm(to3(v2, "V2")));
+end
 
 fixed = intersect(string(fieldnames(lineOpts)), DATA_PROPERTIES);
 if ~isempty(fixed)
@@ -185,8 +193,8 @@ if opts.Arrow
             tip, ...
             tip + L * (back - sin(ARROW_HALF_ANGLE) * side)];
     arrowStyle = "-";
-    if hArc.LineStyle == "none"         % hidden arc, hidden arrowhead
-        arrowStyle = "none";
+    if hArc.LineStyle == "none" && hArc.Marker == "none"
+        arrowStyle = "none";            % hidden arc, hidden arrowhead
     end
     % Callbacks belong to the arc only: copying them would run CreateFcn
     % twice and fire DeleteFcn/ButtonDownFcn for the arrowhead too.
@@ -203,10 +211,17 @@ end
 
 % ---- Label --------------------------------------------------------------
 if any(strlength(string(opts.Label)) > 0)
-    hLabel = text(labelPos(1), labelPos(2), labelPos(3), opts.Label, ...
-        "Parent", parent, ...
-        "HorizontalAlignment", "center", "VerticalAlignment", "middle", ...
-        opts.LabelProperties{:});
+    try
+        hLabel = text(labelPos(1), labelPos(2), labelPos(3), opts.Label, ...
+            "Parent", parent, ...
+            "HorizontalAlignment", "center", "VerticalAlignment", "middle", ...
+            opts.LabelProperties{:});
+    catch err
+        % Wrong LabelProperties: do not leave an unlabeled arc behind.
+        delete(hArc);
+        delete(hArrow);
+        rethrow(err);
+    end
 end
 
 end
@@ -257,10 +272,12 @@ else
         theta = pi;
     end
     if theta == pi || opts.Reflex
-        warning("plotAngleArc3d:undefinedPlane", ...
-            "V1 and V2 are collinear, so the plane of the angle is " + ...
-            "undefined and an arbitrary one was chosen. Use the Normal " + ...
-            "option to choose it.");
+        msg = "V1 and V2 are collinear, so the plane of the angle is " + ...
+              "undefined and an arbitrary one was chosen.";
+        if theta == pi                 % for a full circle, Normal cannot help
+            msg = msg + " Use the Normal option (without Reflex) to choose it.";
+        end
+        warning("plotAngleArc3d:undefinedPlane", msg);
     end
 end
 

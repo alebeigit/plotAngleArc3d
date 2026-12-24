@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.2.0 — 2026-12-24
+
+### Changed
+- The default `Radius` is now 0.3 times the length of the shorter vector instead of
+  a fixed 0.3, so the arc is visible whatever the units. Nothing changes when the
+  shorter vector has length 1; otherwise pass `Radius=0.3` for the previous size.
+- Angles within 0.001 rad (about 0.06°) of 90° get the right-angle square. The limit
+  was 1e-8 rad, so perpendicular vectors rounded to a few decimals got an arc.
+
+### Fixed
+- With `Normal`, vectors less than about 1e-9 rad apart now count as the same
+  direction, as documented. On one side of `v1` they gave a full circle.
+- The arrowhead is drawn on arcs that have markers but no line.
+- An error in `LabelProperties` no longer leaves an unlabeled arc behind.
+- The warning for vectors in the same direction with `Reflex=true` no longer
+  recommends `Normal`, which cannot be combined with `Reflex`.
+
+### Documentation
+- How to delete the arc, arrowhead and label together.
+- "Upgrading from 1.x" now mentions that the arrowhead of a reflex angle is at `v2`
+  and that labels are centered.
+- Orbital-elements demo: labels no longer touch the lines.
+
+### Tests
+- 7 new tests (65 in all), one for each change above and one for a legend that
+  exists before the arc is drawn.
+
 ## 2.1.1 — 2026-12-04
 
 ### Fixed
