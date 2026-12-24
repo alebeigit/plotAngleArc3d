@@ -21,7 +21,8 @@
 - How to delete the arc, arrowhead and label together.
 - "Upgrading from 1.x" now mentions that the arrowhead of a reflex angle is at `v2`
   and that labels are centered.
-- Orbital-elements demo: labels no longer touch the lines.
+- "Open in MATLAB Online" button in the README; it opens the demo script.
+- Demo: labels no longer touch the lines. The README figure is redrawn.
 
 ### Tests
 - 7 new tests (65 in all), one for each change above and one for a legend that

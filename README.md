@@ -2,6 +2,7 @@
 
 [![Tests](https://github.com/alebeigit/plotAngleArc3d/actions/workflows/tests.yml/badge.svg)](https://github.com/alebeigit/plotAngleArc3d/actions/workflows/tests.yml)
 [![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
+[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=alebeigit/plotAngleArc3d&file=examples/demo_plotAngleArc3d.m)
 
 Draw the arc that marks the angle between two vectors in a 3D MATLAB plot, with
 an optional label and arrowhead.
@@ -32,6 +33,10 @@ addpath("path/to/plotAngleArc3d")
 ```
 
 ## Quick start
+
+To try it in a browser, without installing anything, press **Open in MATLAB Online**
+at the top of this page (it asks for a MathWorks account) and run the script that
+opens, [`examples/demo_plotAngleArc3d.m`](examples/demo_plotAngleArc3d.m).
 
 ```matlab
 v1 = [1 0 0];

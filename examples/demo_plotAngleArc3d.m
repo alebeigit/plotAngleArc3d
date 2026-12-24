@@ -1,5 +1,6 @@
 %DEMO_PLOTANGLEARC3D  Tour of plotAngleArc3d features.
 %   Run from the repository root:  run("examples/demo_plotAngleArc3d.m")
+%   The "Open in MATLAB Online" button of README.md opens this script.
 
 addpath(fileparts(fileparts(mfilename("fullpath"))));
 latex = {'Interpreter', 'latex', 'FontSize', 16};
@@ -22,7 +23,7 @@ plotAngleArc3d(v1, v2, Parent=ax, Radius=0.3, Color="#0072BD", Label="$\theta$",
     LabelProperties=latex);
 plotAngleArc3d(v1, v2, Parent=ax, Radius=0.5, Reflex=true, Arrow=true, ...
     Color="#D95319", LineWidth=1.5, LineStyle="--", ...
-    Label="$2\pi-\theta$", LabelProperties=latex);
+    Label="$2\pi-\theta$", LabelOffset=0.5, LabelProperties=latex);  % label inside
 
 % Right angle
 ax = setupAxes(tl, "Right angle", [35 20]);
@@ -36,7 +37,8 @@ ax = setupAxes(tl, "Normal=[0 0 1]: 0 to 360 degrees", [-30 40]);
 a = [1 0 0]; b = [cosd(250) sind(250) 0];
 drawVectors(ax, [0 0 0], a, b);
 plotAngleArc3d(a, b, Parent=ax, Normal=[0 0 1], Radius=0.4, Arrow=true, ...
-    Color="#7E2F8E", LineWidth=1.5, Label="$250^\circ$", LabelProperties=latex);
+    Color="#7E2F8E", LineWidth=1.5, Label="$250^\circ$", LabelOffset=0.5, ...
+    LabelProperties=latex);
 
 % Any origin, dotted style, custom arrow size
 ax = setupAxes(tl, "Origin, line style, ArrowSize", [120 25]);
@@ -44,7 +46,7 @@ o = [0.5 0.5 0.5]; p = [-0.3 1 0.2]; q = [0.8 -0.2 0.9];
 drawVectors(ax, o, p, q);
 plotAngleArc3d(p, q, Parent=ax, Origin=o, Radius=0.5, Arrow=true, ArrowSize=0.12, ...
     Color="#77AC30", LineWidth=2, LineStyle=":", Label="$\varphi$", ...
-    LabelProperties=latex);
+    LabelOffset=1.4, LabelProperties=latex);
 
 % 2D vectors work too
 ax = nexttile(tl); hold(ax, "on"); axis(ax, "equal"); grid(ax, "on");
@@ -72,7 +74,7 @@ plot3(ax, cos(t), sin(t), 0*t, ":", Color=[0.5 0.5 0.5]);              % equator
 orbit = N*cos(t) + T*sin(t);
 plot3(ax, orbit(1,:), orbit(2,:), orbit(3,:), "k", LineWidth=1);        % orbit
 
-axisVec = {[1.3;0;0], "$\hat{x}$"; [0;1.3;0], "$\hat{y}$"; [0;0;1.3], "$\hat{z}$"};
+axisVec = {[1.65;0;0], "$\hat{x}$"; [0;1.3;0], "$\hat{y}$"; [0;0;1.3], "$\hat{z}$"};
 for k = 1:3
     drawArrow(ax, axisVec{k, 1}, "k", axisVec{k, 2});
 end
@@ -110,6 +112,6 @@ end
 function drawArrow(ax, v, color, label)
 quiver3(ax, 0, 0, 0, v(1), v(2), v(3), 0, Color=color, LineWidth=1.3, ...
     MaxHeadSize=0.15);
-text(ax, 1.08*v(1), 1.08*v(2), 1.08*v(3), label, Interpreter="latex", ...
-    FontSize=15, Color=color);
+text(ax, 1.15*v(1), 1.15*v(2), 1.15*v(3), label, Interpreter="latex", ...
+    FontSize=15, Color=color, HorizontalAlignment="center");
 end
